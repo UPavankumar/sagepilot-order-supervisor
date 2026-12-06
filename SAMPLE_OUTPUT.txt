@@ -1,0 +1,51 @@
+##### SCENARIO: SP-1042 / TR-77 #####
+
+=== TRACE ===
+09:20  INPUT     -        {"source": "courier_webhook", "event": {"event_id": "E-51", "tracking_id": "TR-77", "status": "delayed", "revised_eta": null, "ts": "2026-12-07T09:20:00"}}
+09:20  DECISION  SP-1042  {"prompt_facts": {"order_id": "SP-1042", "tracking_id": "TR-77", "customer_name": "Asha", "payment_status": "confirmed", "courier_status": "delayed", "revised_eta": null, "trigger": "courier_event", "draft_state": "none", "owner": null, "next_update_by": "12:20"}, "action": "DRAFT_CUSTOMER_UPDATE", "reason": "courier says delayed", "decided_by": "stub", "guardrail_notes": []}
+09:20  ACTION    SP-1042  {"do": "assign_owner", "owner": "Ravi", "rule": "least open orders, then name"}
+09:20  ACTION    SP-1042  {"do": "queue_draft_for_approval", "draft_id": "D-1", "approver": "Meera", "message": "Hi Asha, your order SP-1042 is running late. The courier has not given us a new delivery date yet, and we do not want to guess one. We are following up with the courier and will message you again by 12:20."}
+09:20  ACTION    SP-1042  {"do": "schedule_reminder", "due": "2026-12-07T10:20"}
+09:20  COUNTS    -        {"after_event": "E-51", "drafts": 1, "handoffs": 1, "pending_timers": 1}
+09:21  INPUT     -        {"source": "courier_webhook", "event": {"event_id": "E-51", "tracking_id": "TR-77", "status": "delayed", "revised_eta": null, "ts": "2026-12-07T09:21:00"}}
+09:21  DEDUPE    -        {"event_id": "E-51", "result": "duplicate, ignored, no action taken"}
+09:21  COUNTS    -        {"after_event": "E-51", "drafts": 1, "handoffs": 1, "pending_timers": 1}
+10:20  TIMER     SP-1042  {"job": "reminder", "fired_at": "2026-12-07T10:20"}
+10:20  DECISION  SP-1042  {"prompt_facts": {"order_id": "SP-1042", "tracking_id": "TR-77", "customer_name": "Asha", "payment_status": "confirmed", "courier_status": "delayed", "revised_eta": null, "trigger": "timer", "draft_state": "pending_approval", "owner": "Ravi", "next_update_by": "13:20"}, "action": "REMIND_AND_ESCALATE", "reason": "delay is open, draft still unapproved after the reminder window", "decided_by": "stub", "guardrail_notes": []}
+10:20  ACTION    SP-1042  {"do": "schedule_next_reminder", "due": "2026-12-07T11:20"}
+10:20  ACTION    SP-1042  {"do": "remind_owner_and_escalate_to_lead", "owner": "Ravi", "lead": "Meera"}
+10:20  COUNTS    SP-1042  {"after": "timer", "drafts": 1, "handoffs": 3, "pending_timers": 1}
+11:00  INPUT     -        {"source": "courier_webhook", "event": {"event_id": "E-52", "tracking_id": "TR-77", "status": "delivered", "revised_eta": null, "ts": "2026-12-07T11:00:00"}}
+11:00  DECISION  SP-1042  {"prompt_facts": {"order_id": "SP-1042", "tracking_id": "TR-77", "customer_name": "Asha", "payment_status": "confirmed", "courier_status": "delivered", "revised_eta": null, "trigger": "courier_event", "draft_state": "pending_approval", "owner": "Ravi", "next_update_by": "14:00"}, "action": "CLOSE_ORDER", "reason": "courier reports delivered", "decided_by": "stub", "guardrail_notes": []}
+11:00  ACTION    SP-1042  {"do": "close_order", "reminder_cancelled": true, "draft": "cancelled_delivered"}
+11:00  COUNTS    -        {"after_event": "E-52", "drafts": 1, "handoffs": 4, "pending_timers": 0}
+
+=== APPROVAL QUEUE (nothing was sent to the customer) ===
+D-1 [cancelled_delivered] approver=Meera owner=Ravi
+   "Hi Asha, your order SP-1042 is running late. The courier has not given us a new delivery date yet, and we do not want to guess one. We are following up with the courier and will message you again by 12:20."
+
+=== HANDOFFS ===
+-> Ravi: ASSIGNED SP-1042: You own the follow-up for this late parcel. Do not reply to the customer outside the approved draft.
+-> Ravi: REMINDER SP-1042: Draft D-1 still waiting for approval. Customer has heard nothing.
+       history: 09:20 DECISION DRAFT_CUSTOMER_UPDATE
+       history: 09:20 ACTION assign_owner
+       history: 09:20 ACTION queue_draft_for_approval
+       history: 09:20 ACTION schedule_reminder
+       history: 10:20 TIMER reminder
+       history: 10:20 DECISION REMIND_AND_ESCALATE
+-> Meera: ESCALATION SP-1042: Draft D-1 still waiting for approval. Customer has heard nothing.
+       history: 09:20 DECISION DRAFT_CUSTOMER_UPDATE
+       history: 09:20 ACTION assign_owner
+       history: 09:20 ACTION queue_draft_for_approval
+       history: 09:20 ACTION schedule_reminder
+       history: 10:20 TIMER reminder
+       history: 10:20 DECISION REMIND_AND_ESCALATE
+-> Ravi: RELEASED SP-1042: Parcel delivered. Nothing more to do.
+
+SUMMARY SP-1042: status=closed owner=Ravi drafts=1 handoffs=4 pending_timers=0
+
+
+##### WHAT-IF: courier supplies revised_eta=2026-12-09 #####
+draft: "Hi Asha, your order SP-1042 is running late. The courier now expects it on 2026-12-09. We are following up with the courier and will message you again by 12:20."
+
+Trace written to out/trace.jsonl
