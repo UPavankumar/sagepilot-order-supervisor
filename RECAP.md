@@ -46,3 +46,5 @@ The metric above, plus fewer double replies and less time from delay to approved
 - State is in memory. There is no approval screen or real WhatsApp send. I spent the time on the flow and edge cases.
 - "Message you again by 12:20" is set when the draft is written, so it goes stale if approval is late. A fix: set it at approval.
 - One courier, one timezone. The owner rule ignores shifts.
+
+For the architecture, module table, imports, speed vs accuracy and design choices, see README.md.
